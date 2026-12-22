@@ -1,0 +1,47 @@
+﻿# Forma · Personal Digital Wardrobe
+
+Forma is a local visual catalogue of the clothes you own. It opens on an empty wardrobe with six starting categories.
+
+## Installation and startup
+
+Install **Node.js 22.16 or newer**, then run these commands from the project directory.
+
+```sh
+npm install
+npm run dev
+```
+
+In Windows PowerShell, if script execution is disabled and `npm` fails to launch, use `npm.cmd install` and `npm.cmd run dev`. You can also use `npm.cmd` for the other npm commands below.
+Open **http://127.0.0.1:3000**. The first dependency installation needs npm registry access. Everyday use needs no external service, account, or API key. The startup scripts bind to the loopback interface.
+
+To run the production build locally:
+
+```sh
+npm run build
+npm start
+```
+
+Run `npm test` for the SQLite and route integration test and `npm run typecheck` for the TypeScript check.
+
+## Using the wardrobe
+
+- **Add clothing** accepts a photo by drag and drop or file selection. PNG, WebP, and JPEG images up to 20 MB are supported. Edit a piece from its card, and use the heart to mark it as a favorite.
+- **Wardrobe** supports search, category selection, season and color filters, favorite filtering, and sorting. Add custom categories in **Settings**.
+- **Outfit Builder** lets you click a wardrobe piece to add it or drag it from the library onto the canvas. Move it by dragging, resize it by dragging the corner handle or using the Size slider, and use the arrow buttons to change its layer order. A focused garment can also be moved with the keyboard arrow keys.
+- **Saved Outfits** lets you reopen, edit, and delete combinations. Deleting clothing removes its placements from outfits. The saved outfit and its tags remain available for editing.
+- **Settings** includes light, dark, and system modes. The theme preference is stored in the browser.
+
+## Architecture and storage
+
+- `app/` contains the Next.js App Router shell, Tailwind entry point, and JSON/image routes.
+- `components/` contains the collection, garment form, canvas, settings, and shared interface components.
+- `lib/` contains TypeScript data models, input validation, and the SQLite store.
+- `data/wardrobe.sqlite` stores categories, garment details, original image bytes, and outfit layouts. Images are served byte-for-byte and displayed with their original proportions and transparency. The SQLite WAL and SHM files may appear while the app is open.
+- Set `WARDROBE_DATA_DIR` before startup to use a different local data directory. The app creates the directory and database on first use.
+
+## Backups
+
+In **Settings**, choose **Export backup** to download a versioned JSON file containing the catalogue, original image bytes, categories, and outfit layouts. Keep that file somewhere separate from the app directory.
+
+To recover the wardrobe or migrate to another installation, choose **Restore backup**, select the exported file, and confirm replacement. Restore validates the backup and its references before replacing the existing wardrobe in one SQLite transaction. Backups contain your photos and notes and should be kept private.
+
