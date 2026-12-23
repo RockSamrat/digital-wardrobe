@@ -25,11 +25,11 @@ Run `npm test` for the SQLite and route integration test and `npm run typecheck`
 
 ## Using the wardrobe
 
-- **Add clothing** accepts a photo by drag and drop or file selection. PNG, WebP, and JPEG images up to 20 MB are supported. Edit a piece from its card, and use the heart to mark it as a favorite.
-- **Wardrobe** supports search, category selection, season and color filters, favorite filtering, and sorting. Add custom categories in **Settings**.
+- **Add clothing** accepts a photo by drag and drop or file selection. PNG, WebP, and JPEG images up to 20 MB are supported. Open a piece from its card to edit it or mark it as a favorite.
+- **Wardrobe** keeps search visible. **Filter & sort** groups category, season, color, favorites, and sort controls. Add custom categories in **Settings**.
 - **Outfit Builder** lets you click a wardrobe piece to add it or drag it from the library onto the canvas. Move it by dragging, resize it by dragging the corner handle or using the Size slider, and use the arrow buttons to change its layer order. A focused garment can also be moved with the keyboard arrow keys.
 - **Saved Outfits** lets you reopen, edit, and delete combinations. Deleting clothing removes its placements from outfits. The saved outfit and its tags remain available for editing.
-- **Settings** includes light, dark, and system modes. The theme preference is stored in the browser.
+- Open **Settings** from the header menu to choose light, dark, or system mode. The theme preference is stored in the browser.
 
 ## Architecture and storage
 

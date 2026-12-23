@@ -1,7 +1,7 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Grid2X2, Layers3, LayoutGrid, Plus, Settings2, Shirt, SunMoon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { Ellipsis, SunMoon } from "lucide-react";
 import type { Garment, Outfit, Wardrobe } from "@/lib/model";
 import { Overview, SavedOutfits, WardrobeView } from "./collection";
 import GarmentForm from "./garment-form";
@@ -9,14 +9,8 @@ import OutfitBuilder from "./outfit-builder";
 import Settings, { type Theme } from "./settings";
 import { api, Confirm, errorMessage, type Mutate } from "./ui";
 
-const sections = [
-  { id: "overview", label: "Overview", icon: LayoutGrid },
-  { id: "wardrobe", label: "Wardrobe", icon: Shirt },
-  { id: "outfit-builder", label: "Outfit Builder", icon: Grid2X2 },
-  { id: "saved-outfits", label: "Saved Outfits", icon: Layers3 },
-  { id: "settings", label: "Settings", icon: Settings2 },
-] as const;
-type Section = typeof sections[number]["id"];
+const sections = ["wardrobe", "saved-outfits", "outfit-builder", "overview", "settings"] as const;
+type Section = typeof sections[number];
 type Confirmation = { title: string; message: string; action: string; run: () => Promise<void> };
 
 export default function WardrobeApp() {
@@ -31,6 +25,7 @@ export default function WardrobeApp() {
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const [notice, setNotice] = useState<{ text: string; error: boolean }>();
   const queue = useRef(Promise.resolve());
+  const menu = useRef<HTMLDivElement>(null);
   const notify = (text: string, error = false) => setNotice({ text, error });
 
   const load = useCallback(async () => {
@@ -42,7 +37,7 @@ export default function WardrobeApp() {
   useEffect(() => {
     const sync = () => {
       const id = window.location.hash.slice(1);
-      setSection(sections.find(entry => entry.id === id)?.id ?? "wardrobe");
+      setSection(sections.find(entry => entry === id) ?? "wardrobe");
     };
     sync();
     window.addEventListener("hashchange", sync);
@@ -87,6 +82,14 @@ export default function WardrobeApp() {
     setOutfit(selectedOutfit); navigate("outfit-builder");
   }
 
+  function follow(event: MouseEvent<HTMLAnchorElement>, next: Section) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    menu.current?.hidePopover();
+    if (next === "wardrobe") openWardrobe();
+    else navigate(next);
+  }
+
   function removeGarment(selected: Garment) {
     setGarment(undefined);
     setConfirmation({
@@ -113,25 +116,23 @@ export default function WardrobeApp() {
   return <div className="app-shell">
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById("main-content")?.focus(); }}>Skip to content</a>
     <header className="topbar"><div className="topbar-inner">
-      <a className="wordmark" href="#wardrobe" onClick={event => { event.preventDefault(); openWardrobe(); }} aria-label="Forma wardrobe">
-        <span className="brand-icon"><Layers3 size={20} strokeWidth={1.7} /></span> FORMA<span className="wordmark-dot">.</span>
-      </a>
+      <a className="wordmark" href="#wardrobe" onClick={event => follow(event, "wardrobe")} aria-label="Forma wardrobe">Forma.</a>
       <nav className="main-nav" aria-label="Main navigation">
-        {sections.map(({ id, label, icon: Icon }) => <a href={`#${id}`} key={id} aria-current={section === id ? "page" : undefined}
-          onClick={event => {
-            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            if (id === "wardrobe") openWardrobe();
-            else if (id === "outfit-builder") openBuilder();
-            else navigate(id);
-          }}><Icon size={15} aria-hidden="true" /><span>{label}</span></a>)}
+        <a href="#wardrobe" aria-current={section === "wardrobe" ? "page" : undefined} onClick={event => follow(event, "wardrobe")}>Wardrobe</a>
+        <a href="#saved-outfits" aria-current={section === "saved-outfits" ? "page" : section === "outfit-builder" ? "location" : undefined}
+          onClick={event => follow(event, "saved-outfits")}>Outfits</a>
       </nav>
-      <div className="header-actions">
-        <button type="button" className="icon-button theme-toggle" onClick={() => {
-          const isDark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-          setTheme(isDark ? "light" : "dark");
-        }} aria-label="Toggle light and dark mode" title="Toggle light and dark mode"><SunMoon size={20} /></button>
-        <button className="button primary header-add" disabled={!data} onClick={clothing.add}><Plus size={18} /> Add clothing</button>
+      <div className="header-more">
+        <button type="button" className="icon-button" aria-label="More options" popoverTarget="header-options"><Ellipsis size={21} aria-hidden="true" /></button>
+        <div id="header-options" ref={menu} className="header-options" popover="auto">
+          <a href="#overview" onClick={event => follow(event, "overview")} aria-current={section === "overview" ? "page" : undefined}>Overview</a>
+          <a href="#settings" onClick={event => follow(event, "settings")} aria-current={section === "settings" ? "page" : undefined}>Settings</a>
+          <button type="button" onClick={() => {
+            const isDark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+            setTheme(isDark ? "light" : "dark");
+          }}><SunMoon size={16} aria-hidden="true" /> Toggle theme</button>
+          <p>Stored on this device</p>
+        </div>
       </div>
     </div></header>
     <main id="main-content" tabIndex={-1} className="frame">
@@ -152,7 +153,6 @@ export default function WardrobeApp() {
         })} />}
       </>}
     </main>
-    <footer className="footer"><div><span className="footer-brand">FORMA.</span><span>Personal wardrobe</span></div><span className="local"><i /> Stored on this device</span></footer>
     {notice && <div className={`toast ${notice.error ? "error" : ""}`} role={notice.error ? "alert" : "status"}>{notice.text}</div>}
     {data && garment !== undefined && <GarmentForm key={garment?.id ?? "new"} garment={garment ?? undefined} categories={data.categories}
       close={() => setGarment(undefined)} remove={() => { if (garment) removeGarment(garment); }} mutate={mutate} />}

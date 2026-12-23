@@ -8,7 +8,7 @@ import { OutfitPreview } from "./outfit-builder";
 
 type ClothingActions = { add: () => void; edit: (garment: Garment) => void; favorite: (garment: Garment) => void };
 
-function GarmentGrid({ garments, data, edit, favorite }: { garments: Garment[]; data: Wardrobe } & Omit<ClothingActions, "add">) {
+function GarmentGrid({ garments, data, edit, favorite }: { garments: Garment[]; data: Wardrobe; edit: ClothingActions["edit"]; favorite?: ClothingActions["favorite"] }) {
   return <div className="garment-grid">{garments.map(garment => {
     const category = data.categories.find(entry => entry.id === garment.categoryId);
     return <article className="garment-card" key={garment.id}>
@@ -16,15 +16,15 @@ function GarmentGrid({ garments, data, edit, favorite }: { garments: Garment[]; 
         <div className="garment-image"><GarmentImage garment={garment} alt="" /></div>
         <div className="garment-caption"><h3>{garment.name}</h3><p>{[garment.subcategory || category?.name, garment.brand].filter(Boolean).join(" · ")}</p></div>
       </button>
-      <button className="icon-button favorite" type="button" aria-label={`Favorite ${garment.name}`} aria-pressed={garment.favorite}
-        onClick={() => favorite(garment)}><Heart size={18} fill={garment.favorite ? "currentColor" : "none"} /></button>
+      {favorite && <button className="icon-button favorite" type="button" aria-label={`Favorite ${garment.name}`} aria-pressed={garment.favorite}
+        onClick={() => favorite(garment)}><Heart size={18} fill={garment.favorite ? "currentColor" : "none"} /></button>}
     </article>;
   })}</div>;
 }
 
-export function WardrobeView({ data, add, edit, favorite, category, setCategory, favorites, setFavorites }: {
+export function WardrobeView({ data, add, edit, category, setCategory, favorites, setFavorites }: {
   data: Wardrobe; category: string; setCategory: (category: string) => void; favorites: boolean; setFavorites: (value: boolean) => void;
-} & ClothingActions) {
+} & Pick<ClothingActions, "add" | "edit">) {
   const [query, setQuery] = useState("");
   const [season, setSeason] = useState("");
   const [sort, setSort] = useState("newest");
@@ -42,32 +42,34 @@ export function WardrobeView({ data, add, edit, favorite, category, setCategory,
   if (sort === "oldest") visible.reverse();
   if (sort === "az" || sort === "za") visible.sort((a, b) => a.name.localeCompare(b.name) * (sort === "az" ? 1 : -1));
 
+  const filtersActive = Boolean(category || favorites || season || color || sort !== "newest");
+
   return <>
-    <Heading label="Personal catalogue" title="Wardrobe" description="The clothes you own, all in one place."
-      action={<div className="heading-count"><strong>{data.garments.length}</strong><span>{data.garments.length === 1 ? "Piece" : "Pieces"}</span></div>} />
+    <header className="page-heading wardrobe-heading">
+      <h1>Wardrobe</h1>
+      <button className="button primary wardrobe-add" type="button" onClick={add}><Plus size={18} aria-hidden="true" /> Add clothing</button>
+    </header>
     <section aria-label="Wardrobe collection">
-      <div className="toolbar">
-        <div className="category-tabs" aria-label="Categories">
-          <button className="chip" aria-pressed={!category} onClick={() => setCategory("")}>All pieces</button>
-          {data.categories.map(entry => <button key={entry.id} className="chip" aria-pressed={category === entry.id} onClick={() => setCategory(entry.id)}>{entry.name}</button>)}
-        </div>
-        <div className="toolbar-actions">
-          <button className="icon-button outline" type="button" aria-label="Favorites only" aria-pressed={favorites} onClick={() => setFavorites(!favorites)}><Heart size={17} fill={favorites ? "currentColor" : "none"} /></button>
-          <button className="button" type="button" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal size={16} /> Filters{(season || color) && " •"}</button>
-        </div>
-      </div>
       <div className="collection-bar">
-        <div className="search"><Search size={17} /><input aria-label="Search wardrobe" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search wardrobe" /></div>
-        <span className="eyebrow result-count">{visible.length} {visible.length === 1 ? "piece" : "pieces"}</span>
-        <label className="sort"><span className="sr-only">Sort wardrobe</span><select value={sort} onChange={event => setSort(event.target.value)}>
-          <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="az">Name A–Z</option><option value="za">Name Z–A</option>
-        </select></label>
+        <div className="search"><Search size={17} aria-hidden="true" /><input type="search" aria-label="Search wardrobe" value={query}
+          onChange={event => setQuery(event.target.value)} placeholder="Search wardrobe" /></div>
+        <button className="button quiet" type="button" aria-expanded={showFilters} aria-controls="wardrobe-filters"
+          onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal size={16} aria-hidden="true" /> Filter &amp; sort
+          {filtersActive && <><span className="filter-indicator" aria-hidden="true" /><span className="sr-only"> (active)</span></>}
+        </button>
       </div>
-      {showFilters && <div className="filter-panel">
+      <div id="wardrobe-filters" className="filter-panel" hidden={!showFilters}>
+        <label>Category<select value={category} onChange={event => setCategory(event.target.value)}>
+          <option value="">All categories</option>{data.categories.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+        </select></label>
         <label>Season<select value={season} onChange={event => setSeason(event.target.value)}><option value="">All seasons</option>{seasons.map(entry => <option key={entry}>{entry}</option>)}</select></label>
         <label>Color<select value={color} onChange={event => setColor(event.target.value)}><option value="">All colors</option>{colors.map(entry => <option key={entry}>{entry}</option>)}</select></label>
-      </div>}
-      {visible.length ? <GarmentGrid garments={visible} data={data} edit={edit} favorite={favorite} /> :
+        <label>Sort by<select value={sort} onChange={event => setSort(event.target.value)}>
+          <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="az">Name A–Z</option><option value="za">Name Z–A</option>
+        </select></label>
+        <label className="favorites-filter"><input type="checkbox" checked={favorites} onChange={event => setFavorites(event.target.checked)} /> Favorites only</label>
+      </div>
+      {visible.length ? <div className="wardrobe-gallery"><GarmentGrid garments={visible} data={data} edit={edit} /></div> :
         data.garments.length ? <Empty icon={Search} title="No matching pieces" action={<button className="button" onClick={() => {
           setCategory(""); setFavorites(false); setQuery(""); setSeason(""); setColor("");
         }}>Clear filters</button>}>Try another search or clear your filters.</Empty> :
@@ -79,7 +81,7 @@ export function WardrobeView({ data, add, edit, favorite, category, setCategory,
 
 export function SavedOutfits({ data, create, edit, remove }: { data: Wardrobe; create: () => void; edit: (outfit: Outfit) => void; remove: (outfit: Outfit) => void }) {
   return <>
-    <Heading label="Outfit archive" title="Saved Outfits" description="Revisit and refine your outfit combinations."
+    <Heading label="Outfit archive" title="Outfits" description="Revisit and refine your outfit combinations."
       action={<button className="button primary" onClick={create}><Plus size={17} /> New outfit</button>} />
     {data.outfits.length ? <div className="outfit-grid">{data.outfits.map(outfit => <article className="panel outfit-card" key={outfit.id}>
       <button className="outfit-link" type="button" onClick={() => edit(outfit)}>
