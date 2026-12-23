@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Ellipsis, SunMoon } from "lucide-react";
 import type { Garment, Outfit, Wardrobe } from "@/lib/model";
-import { Overview, SavedOutfits, WardrobeView } from "./collection";
+import { SavedOutfits, WardrobeView } from "./collection";
 import GarmentForm from "./garment-form";
 import OutfitBuilder from "./outfit-builder";
 import Settings, { type Theme } from "./settings";
 import { api, Confirm, errorMessage, type Mutate } from "./ui";
 
-const sections = ["wardrobe", "saved-outfits", "outfit-builder", "overview", "settings"] as const;
+const sections = ["wardrobe", "saved-outfits", "outfit-builder", "settings"] as const;
 type Section = typeof sections[number];
 type Confirmation = { title: string; message: string; action: string; run: () => Promise<void> };
 
@@ -37,6 +37,7 @@ export default function WardrobeApp() {
   useEffect(() => {
     const sync = () => {
       const id = window.location.hash.slice(1);
+      if (id === "overview") window.history.replaceState(null, "", "#wardrobe");
       setSection(sections.find(entry => entry === id) ?? "wardrobe");
     };
     sync();
@@ -74,8 +75,8 @@ export default function WardrobeApp() {
     if (window.location.hash !== `#${next}`) window.location.hash = next;
   }
 
-  function openWardrobe(categoryId = "", favoriteOnly = false) {
-    setCategory(categoryId); setFavorites(favoriteOnly); navigate("wardrobe");
+  function openWardrobe() {
+    setCategory(""); setFavorites(false); navigate("wardrobe");
   }
 
   function openBuilder(selectedOutfit?: Outfit) {
@@ -108,15 +109,12 @@ export default function WardrobeApp() {
 
   const clothing = {
     add: () => setGarment(null), edit: setGarment,
-    favorite: (selected: Garment) => {
-      void mutate(`garments/${selected.id}`, "PATCH", { favorite: !selected.favorite }).catch(error => notify(errorMessage(error), true));
-    },
   };
 
   return <div className="app-shell">
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById("main-content")?.focus(); }}>Skip to content</a>
     <header className="topbar"><div className="topbar-inner">
-      <a className="wordmark" href="#wardrobe" onClick={event => follow(event, "wardrobe")} aria-label="Forma wardrobe">Forma.</a>
+      <a className="wordmark" href="#wardrobe" onClick={event => follow(event, "wardrobe")} aria-label="Vestis wardrobe">Vestis</a>
       <nav className="main-nav" aria-label="Main navigation">
         <a href="#wardrobe" aria-current={section === "wardrobe" ? "page" : undefined} onClick={event => follow(event, "wardrobe")}>Wardrobe</a>
         <a href="#saved-outfits" aria-current={section === "saved-outfits" ? "page" : section === "outfit-builder" ? "location" : undefined}
@@ -125,7 +123,6 @@ export default function WardrobeApp() {
       <div className="header-more">
         <button type="button" className="icon-button" aria-label="More options" popoverTarget="header-options"><Ellipsis size={21} aria-hidden="true" /></button>
         <div id="header-options" ref={menu} className="header-options" popover="auto">
-          <a href="#overview" onClick={event => follow(event, "overview")} aria-current={section === "overview" ? "page" : undefined}>Overview</a>
           <a href="#settings" onClick={event => follow(event, "settings")} aria-current={section === "settings" ? "page" : undefined}>Settings</a>
           <button type="button" onClick={() => {
             const isDark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
@@ -135,12 +132,11 @@ export default function WardrobeApp() {
         </div>
       </div>
     </div></header>
-    <main id="main-content" tabIndex={-1} className="frame">
+    <main id="main-content" tabIndex={-1} className={section === "outfit-builder" ? "frame editor-frame" : "frame"}>
       {!data ? <div className="loading" role={loadError ? "alert" : "status"}>
         {loadError ? <><p>{loadError}</p><button className="button" onClick={load}>Try again</button></> : <p>Loading wardrobe…</p>}
       </div> : <>
         {section === "wardrobe" && <WardrobeView data={data} {...clothing} category={category} setCategory={setCategory} favorites={favorites} setFavorites={setFavorites} />}
-        {section === "overview" && <Overview data={data} {...clothing} openWardrobe={openWardrobe} openOutfits={() => navigate("saved-outfits")} editOutfit={openBuilder} />}
         {section === "outfit-builder" && <OutfitBuilder key={outfit?.id ?? "new"} data={data} outfit={outfit} mutate={mutate}
           finish={() => { setOutfit(undefined); navigate("saved-outfits"); }} cancel={() => navigate("saved-outfits")} addClothing={clothing.add} />}
         {section === "saved-outfits" && <SavedOutfits data={data} create={() => openBuilder()} edit={openBuilder} remove={removeOutfit} />}

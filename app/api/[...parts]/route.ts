@@ -18,7 +18,7 @@ async function handle(request: Request, context: Context) {
     if (method === "GET" && !id && resource === "wardrobe") return Response.json(store.wardrobe());
     if (method === "GET" && !id && resource === "backup") {
       return Response.json(store.exportBackup(), {
-        headers: { "Content-Disposition": `attachment; filename="forma-wardrobe-${new Date().toISOString().slice(0, 10)}.json"`, "Cache-Control": "no-store" },
+        headers: { "Content-Disposition": `attachment; filename="vestis-wardrobe-${new Date().toISOString().slice(0, 10)}.json"`, "Cache-Control": "no-store" },
       });
     }
     if (method === "GET" && resource === "images" && id) {

@@ -1,14 +1,14 @@
 ﻿"use client";
 
 import { useState } from "react";
-import { ArrowRight, Heart, Layers3, Plus, Search, Shirt, SlidersHorizontal } from "lucide-react";
+import { Layers3, Plus, Search, Shirt, SlidersHorizontal, Trash2 } from "lucide-react";
 import { seasons, type Garment, type Outfit, type Wardrobe } from "@/lib/model";
-import { Empty, GarmentImage, Heading } from "./ui";
+import { Empty, GarmentImage } from "./ui";
 import { OutfitPreview } from "./outfit-builder";
 
-type ClothingActions = { add: () => void; edit: (garment: Garment) => void; favorite: (garment: Garment) => void };
+type ClothingActions = { add: () => void; edit: (garment: Garment) => void };
 
-function GarmentGrid({ garments, data, edit, favorite }: { garments: Garment[]; data: Wardrobe; edit: ClothingActions["edit"]; favorite?: ClothingActions["favorite"] }) {
+function GarmentGrid({ garments, data, edit }: { garments: Garment[]; data: Wardrobe; edit: ClothingActions["edit"] }) {
   return <div className="garment-grid">{garments.map(garment => {
     const category = data.categories.find(entry => entry.id === garment.categoryId);
     return <article className="garment-card" key={garment.id}>
@@ -16,15 +16,13 @@ function GarmentGrid({ garments, data, edit, favorite }: { garments: Garment[]; 
         <div className="garment-image"><GarmentImage garment={garment} alt="" /></div>
         <div className="garment-caption"><h3>{garment.name}</h3><p>{[garment.subcategory || category?.name, garment.brand].filter(Boolean).join(" · ")}</p></div>
       </button>
-      {favorite && <button className="icon-button favorite" type="button" aria-label={`Favorite ${garment.name}`} aria-pressed={garment.favorite}
-        onClick={() => favorite(garment)}><Heart size={18} fill={garment.favorite ? "currentColor" : "none"} /></button>}
     </article>;
   })}</div>;
 }
 
 export function WardrobeView({ data, add, edit, category, setCategory, favorites, setFavorites }: {
   data: Wardrobe; category: string; setCategory: (category: string) => void; favorites: boolean; setFavorites: (value: boolean) => void;
-} & Pick<ClothingActions, "add" | "edit">) {
+} & ClothingActions) {
   const [query, setQuery] = useState("");
   const [season, setSeason] = useState("");
   const [sort, setSort] = useState("newest");
@@ -45,9 +43,9 @@ export function WardrobeView({ data, add, edit, category, setCategory, favorites
   const filtersActive = Boolean(category || favorites || season || color || sort !== "newest");
 
   return <>
-    <header className="page-heading wardrobe-heading">
+    <header className="page-heading collection-heading">
       <h1>Wardrobe</h1>
-      <button className="button primary wardrobe-add" type="button" onClick={add}><Plus size={18} aria-hidden="true" /> Add clothing</button>
+      <button className="button primary collection-add" type="button" onClick={add}><Plus size={18} aria-hidden="true" /> Add clothing</button>
     </header>
     <section aria-label="Wardrobe collection">
       <div className="collection-bar">
@@ -81,46 +79,19 @@ export function WardrobeView({ data, add, edit, category, setCategory, favorites
 
 export function SavedOutfits({ data, create, edit, remove }: { data: Wardrobe; create: () => void; edit: (outfit: Outfit) => void; remove: (outfit: Outfit) => void }) {
   return <>
-    <Heading label="Outfit archive" title="Outfits" description="Revisit and refine your outfit combinations."
-      action={<button className="button primary" onClick={create}><Plus size={17} /> New outfit</button>} />
-    {data.outfits.length ? <div className="outfit-grid">{data.outfits.map(outfit => <article className="panel outfit-card" key={outfit.id}>
-      <button className="outfit-link" type="button" onClick={() => edit(outfit)}>
+    <header className="page-heading collection-heading">
+      <h1>Outfits</h1>
+      <button className="button primary collection-add" type="button" onClick={create}><Plus size={18} aria-hidden="true" /> Build outfit</button>
+    </header>
+    {data.outfits.length ? <div className="outfit-grid">{data.outfits.map(outfit => <article className="outfit-card" key={outfit.id}>
+      <button className="outfit-link" type="button" onClick={() => edit(outfit)} aria-label={`Edit ${outfit.name}`}>
         <OutfitPreview outfit={outfit} garments={data.garments} />
-        <div className="outfit-caption"><h2>{outfit.name}</h2><p>{[outfit.occasion, ...outfit.seasons].filter(Boolean).join(" · ") || `${outfit.placements.length} pieces`}</p></div>
+        <h2 className="outfit-caption">{outfit.name}</h2>
       </button>
-      <div className="outfit-actions"><button className="button" onClick={() => edit(outfit)}>Edit outfit</button><button className="button text-danger" onClick={() => remove(outfit)}>Delete</button></div>
-    </article>)}</div> : <Empty icon={Layers3} title="No saved outfits" action={<button className="button primary" onClick={create}><Plus size={17} /> Build an outfit</button>}>
-      Create an outfit from pieces in your wardrobe and save it here.</Empty>}
-  </>;
-}
-
-export function Overview({ data, add, edit, favorite, openWardrobe, openOutfits, editOutfit }: {
-  data: Wardrobe; openWardrobe: (category?: string, favorites?: boolean) => void; openOutfits: () => void; editOutfit: (outfit: Outfit) => void;
-} & ClothingActions) {
-  const favorites = data.garments.filter(garment => garment.favorite);
-  return <>
-    <Heading label="Personal catalogue" title="Overview" description="Your wardrobe and outfit archive at a glance." />
-    <div className="stats">
-      <button className="panel stat" onClick={() => openWardrobe()}><Shirt size={20} /><strong>{data.garments.length}</strong><span>Clothing pieces</span><ArrowRight size={17} /></button>
-      <button className="panel stat" onClick={() => openWardrobe("", true)}><Heart size={20} /><strong>{favorites.length}</strong><span>Favorites</span><ArrowRight size={17} /></button>
-      <button className="panel stat" onClick={openOutfits}><Layers3 size={20} /><strong>{data.outfits.length}</strong><span>Saved outfits</span><ArrowRight size={17} /></button>
-    </div>
-    <section className="overview-section"><div className="section-title"><h2>Items by category</h2></div>
-      <div className="category-summary">{data.categories.map(category => <button type="button" className="button" key={category.id} onClick={() => openWardrobe(category.id)}>
-        {category.name} <span>{data.garments.filter(garment => garment.categoryId === category.id).length}</span>
-      </button>)}</div>
-    </section>
-    <section className="overview-section"><div className="section-title"><h2>Recently added</h2><button className="button quiet" onClick={() => openWardrobe()}>View wardrobe <ArrowRight size={16} /></button></div>
-      {data.garments.length ? <GarmentGrid data={data} garments={data.garments.slice(0, 4)} edit={edit} favorite={favorite} /> :
-        <Empty compact icon={Shirt} title="No recent pieces" action={<button className="button" onClick={add}><Plus size={16} /> Add clothing</button>}>New uploads will appear here.</Empty>}
-    </section>
-    <section className="overview-section"><div className="section-title"><h2>Favorite pieces</h2><button className="button quiet" onClick={() => openWardrobe("", true)}>View favorites <ArrowRight size={16} /></button></div>
-      {favorites.length ? <GarmentGrid data={data} garments={favorites.slice(0, 4)} edit={edit} favorite={favorite} /> : <p className="overview-empty">Tap the heart on a garment to save it as a favorite.</p>}
-    </section>
-    <section className="overview-section"><div className="section-title"><h2>Saved outfits</h2><button className="button quiet" onClick={openOutfits}>View outfits <ArrowRight size={16} /></button></div>
-      {data.outfits.length ? <div className="outfit-grid">{data.outfits.slice(0, 3).map(outfit => <button className="panel outfit-link" key={outfit.id} onClick={() => editOutfit(outfit)}>
-        <OutfitPreview outfit={outfit} garments={data.garments} /><div className="outfit-caption"><h3>{outfit.name}</h3></div>
-      </button>)}</div> : <p className="overview-empty">Your saved combinations will appear here.</p>}
-    </section>
+      <button type="button" className="icon-button outfit-delete" onClick={() => remove(outfit)}
+        aria-label={`Delete ${outfit.name}`} title={`Delete ${outfit.name}`}><Trash2 size={16} aria-hidden="true" /></button>
+    </article>)}</div> : <div className="outfits-empty">
+      <Layers3 size={26} strokeWidth={1.4} aria-hidden="true" /><h2>No outfits yet</h2>
+    </div>}
   </>;
 }

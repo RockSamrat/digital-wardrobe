@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Forma | Personal Wardrobe",
+  title: "Vestis",
   description: "A private catalogue for the clothes you own and the outfits you put together.",
 };
 
