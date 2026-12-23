@@ -27,7 +27,7 @@ Run `npm test` for the SQLite and route integration test and `npm run typecheck`
 
 - **Add clothing** accepts a photo by drag and drop or file selection. PNG, WebP, and JPEG images up to 20 MB are supported. Open a piece from its card to edit it or mark it as a favorite.
 - **Wardrobe** keeps search visible. **Filter & sort** groups category, season, color, favorites, and sort controls. Add custom categories in **Settings**.
-- Choose **Build outfit** in **Outfits**. Click a wardrobe piece to add it or drag it from the library onto the canvas. Move it by dragging, resize it by dragging the corner handle or using the Size slider, and drag its row in **Layers** to change the stacking order. The frontmost layer appears first. The arrow buttons also move the selected layer. A focused garment can also be moved with the keyboard arrow keys.
+- Choose **Build outfit** in **Outfits**. Click a wardrobe piece to add it or drag it from the library onto the canvas. Move it by dragging, resize it by dragging the corner handle or using the Size slider, and rotate it with the round handle or the **Rotation** field. Drag its row in **Layers** to change the stacking order. The frontmost layer appears first. The arrow buttons also move the selected layer. A focused garment can also be moved with the keyboard arrow keys.
 - **Outfits** lets you reopen, edit, and delete saved combinations. Deleting clothing removes its placements from outfits. The saved outfit and its tags remain available for editing.
 - Open **Settings** from the header menu to choose light, dark, or system mode. The theme preference is stored in the browser.
 

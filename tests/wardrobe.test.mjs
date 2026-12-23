@@ -64,11 +64,13 @@ test("catalogue, canvas, atomic backup and restore, and restart persistence", as
   assert.equal(starred.garments[0].favorite, true);
 
   const first = { id: "layer-1", garmentId: garment.id, x: 35, y: 45, size: 55 };
-  const second = { id: "layer-2", garmentId: garment.id, x: 57, y: 60, size: 30 };
+  const second = { id: "layer-2", garmentId: garment.id, x: 57, y: 60, size: 30, rotation: -37.5 };
   const outfit = { name: "Test outfit", occasion: "Dinner", seasons: ["Winter"], placements: [first, second] };
   await request("outfits", "POST", { ...outfit, placements: [] }, 400);
   await request("outfits", "POST", { ...outfit, placements: [{ ...first, garmentId: "missing" }] }, 400);
+  await request("outfits", "POST", { ...outfit, placements: [{ ...first, rotation: 181 }] }, 400);
   const saved = await request("outfits", "POST", outfit);
+  assert.deepEqual(saved.outfits[0].placements, [first, second]);
   const outfitId = saved.outfits[0].id;
   await request(`outfits/${outfitId}`, "PUT", { ...outfit, placements: [second, first] });
 

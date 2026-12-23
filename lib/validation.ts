@@ -77,6 +77,7 @@ export function outfitDetails(value: unknown, allowEmpty = false): OutfitDetails
     return {
       id: identifier(layer.id), garmentId: identifier(layer.garmentId),
       x: numeric(layer.x, 0, 100), y: numeric(layer.y, 0, 100), size: numeric(layer.size, 12, 90),
+      ...(layer.rotation === undefined ? {} : { rotation: numeric(layer.rotation, -180, 180) }),
     };
   });
   if (!allowEmpty && !placements.length) invalid("Add at least one garment to the canvas.");

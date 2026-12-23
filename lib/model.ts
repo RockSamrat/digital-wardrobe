@@ -8,7 +8,7 @@ export type GarmentDetails = {
   tags: string[]; notes: string; favorite: boolean;
 };
 export type Garment = GarmentDetails & { id: string; createdAt: string; imageVersion: string };
-export type Placement = { id: string; garmentId: string; x: number; y: number; size: number };
+export type Placement = { id: string; garmentId: string; x: number; y: number; size: number; rotation?: number };
 export type OutfitDetails = { name: string; occasion: string; seasons: string[]; placements: Placement[] };
 export type Outfit = OutfitDetails & { id: string; createdAt: string };
 export type Wardrobe = { categories: Category[]; garments: Garment[]; outfits: Outfit[] };

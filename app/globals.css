@@ -227,6 +227,19 @@ svg { flex: none; }
 }
 .resize-layer::after { content: ""; width: 9px; height: 9px; border: 1px solid var(--stage); background: var(--ink); }
 
+.layer-angle { display: flex; align-items: center; gap: 5px; color: var(--muted); }
+.layer-angle input[type="text"] {
+  width: 60px; min-height: 32px; padding: 3px 5px; border-color: var(--line-strong); border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.layer-angle input:disabled { opacity: .55; }
+.rotate-layer {
+  position: absolute; top: 2px; left: 2px; width: 28px; height: 28px;
+  display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--stage);
+  background: var(--primary); color: var(--on-primary); touch-action: none; cursor: grab;
+}
+.rotate-layer:active { cursor: grabbing; }
+
 .outfit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 22px; }
 .outfit-card { position: relative; min-width: 0; }
 .outfit-link { display: block; width: 100%; text-align: left; }
