@@ -1,6 +1,5 @@
 import * as local from "../../../lib/store.ts";
 import * as cloud from "../../../lib/supabase-store.ts";
-import { accessError, cloudEnabled } from "../../../lib/access.ts";
 import { maxImageSize, uploadChunkSize } from "../../../lib/model.ts";
 import { field, garmentDetails, identifier, InputError, outfitDetails, record } from "../../../lib/validation.ts";
 
@@ -18,9 +17,8 @@ function stream(bytes: Uint8Array) {
 
 async function handle(request: Request, context: Context) {
   try {
-    const denied = accessError(request);
-    if (denied) return denied;
-    const remote = cloudEnabled();
+    const remote = Boolean(process.env.SUPABASE_DB_URL);
+    if (!remote && process.env.VERCEL) throw new InputError("Set SUPABASE_DB_URL in the deployment settings.", 503);
     const store = remote ? cloud : local;
     const headers = { "Cache-Control": "private, no-store", "X-Vestis-Storage": remote ? "cloud" : "local" };
     const { parts } = await context.params;

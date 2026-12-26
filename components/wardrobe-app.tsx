@@ -129,7 +129,6 @@ export default function WardrobeApp() {
             const isDark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
             setTheme(isDark ? "light" : "dark");
           }}><SunMoon size={16} aria-hidden="true" /> Toggle theme</button>
-          <p>Private wardrobe</p>
         </div>
       </div>
     </div></header>

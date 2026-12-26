@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Vestis",
-  description: "A private catalogue for the clothes you own and the outfits you put together.",
+  description: "A catalogue for the clothes you own and the outfits you put together.",
 };
 
 export const viewport: Viewport = { viewportFit: "cover" };
