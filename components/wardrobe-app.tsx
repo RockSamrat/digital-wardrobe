@@ -10,6 +10,7 @@ import Settings, { type Theme } from "./settings";
 import { api, Confirm, errorMessage, type Mutate } from "./ui";
 
 const sections = ["wardrobe", "saved-outfits", "outfit-builder", "settings"] as const;
+const snapshotKey = "vestis-wardrobe-v1";
 type Section = typeof sections[number];
 type Confirmation = { title: string; message: string; action: string; run: () => Promise<void> };
 
@@ -25,14 +26,26 @@ export default function WardrobeApp() {
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const [notice, setNotice] = useState<{ text: string; error: boolean }>();
   const queue = useRef(Promise.resolve());
+  const refresh = useRef<Promise<void> | undefined>(undefined);
+  const fresh = useRef(false);
   const menu = useRef<HTMLDivElement>(null);
   const notify = (text: string, error = false) => setNotice({ text, error });
 
-  const load = useCallback(async () => {
-    setLoadError("");
-    try { setData(await api<Wardrobe>("wardrobe")); }
-    catch (error) { setLoadError(errorMessage(error)); }
+  const remember = useCallback((wardrobe: Wardrobe) => {
+    setData(wardrobe);
+    try { localStorage.setItem(snapshotKey, JSON.stringify(wardrobe)); } catch { /* Network data is still available. */ }
   }, []);
+
+  const load = useCallback(() => {
+    if (refresh.current) return refresh.current;
+    fresh.current = false;
+    setLoadError("");
+    refresh.current = api<Wardrobe>("wardrobe").then(wardrobe => {
+      fresh.current = true;
+      remember(wardrobe);
+    }).catch(error => { setLoadError(errorMessage(error)); }).finally(() => { refresh.current = undefined; });
+    return refresh.current;
+  }, [remember]);
 
   useEffect(() => {
     const sync = () => {
@@ -44,6 +57,10 @@ export default function WardrobeApp() {
     window.addEventListener("hashchange", sync);
     const stored = document.documentElement.dataset.theme;
     if (stored === "light" || stored === "dark") setThemeState(stored);
+    try {
+      const snapshot = JSON.parse(localStorage.getItem(snapshotKey) ?? "null") as Wardrobe | null;
+      if (snapshot && Array.isArray(snapshot.garments) && Array.isArray(snapshot.categories) && Array.isArray(snapshot.outfits)) setData(snapshot);
+    } catch { /* The catalogue will load from the server. */ }
     void load();
     return () => window.removeEventListener("hashchange", sync);
   }, [load]);
@@ -62,7 +79,9 @@ export default function WardrobeApp() {
 
   const mutate: Mutate = (path, method, body, success) => {
     const next = queue.current.then(async () => {
-      setData(await api<Wardrobe>(path, method, body));
+      if (!fresh.current) await load();
+      if (!fresh.current) throw new Error("The wardrobe is offline. Try again when connected.");
+      remember(await api<Wardrobe>(path, method, body));
       if (success) notify(success);
     });
     queue.current = next.catch(() => {});
@@ -133,6 +152,7 @@ export default function WardrobeApp() {
       </div>
     </div></header>
     <main id="main-content" tabIndex={-1} className={section === "outfit-builder" ? "frame editor-frame" : "frame"}>
+      {data && loadError && <div role="alert" className="flex flex-wrap items-center gap-3 mb-4"><p className="error">Could not refresh the wardrobe. Showing the last saved view.</p><button className="button" onClick={load}>Try again</button></div>}
       {!data ? <div className="loading" role={loadError ? "alert" : "status"}>
         {loadError ? <><p>{loadError}</p><button className="button" onClick={load}>Try again</button></> : <p>Loading wardrobe…</p>}
       </div> : <>

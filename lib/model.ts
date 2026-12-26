@@ -14,8 +14,8 @@ export type OutfitDetails = { name: string; occasion: string; seasons: string[];
 export type Outfit = OutfitDetails & { id: string; createdAt: string };
 export type Wardrobe = { categories: Category[]; garments: Garment[]; outfits: Outfit[] };
 
-export function imageUrl(garment: Garment) {
-  return `/api/images/${garment.id}?v=${garment.imageVersion}`;
+export function imageUrl(garment: Garment, preview = false) {
+  return `/api/images/${garment.id}?v=${garment.imageVersion}${preview ? "&preview=1" : ""}`;
 }
 
 export const emptyGarment: GarmentDetails = {

@@ -35,6 +35,8 @@ Vestis can use a shared Supabase PostgreSQL database to sync the wardrobe across
 
 When `SUPABASE_DB_URL` is unset, local development continues to use SQLite. A Vercel deployment requires `SUPABASE_DB_URL`. The same backup and restore interface works with either backend, and large cloud uploads are split into smaller requests to fit Vercel's function limits.
 
+`vercel.json` places the API in Sydney (`syd1`) to match the Supabase database in `ap-southeast-2`. If you move the database to another region, update the Vercel region accordingly. Garment previews are compressed to WebP, generated automatically and stored in Supabase. Versioned preview URLs are cached by browsers and the Vercel CDN for seven days. A browser-local catalogue snapshot displays immediately on repeat visits while the current data loads in the background.
+
 ## Using the wardrobe
 
 - **Add clothing** accepts a photo by drag and drop or file selection. PNG, WebP, and JPEG images up to 20 MB are supported. Open a piece from its card to edit it or mark it as a favorite.
@@ -48,7 +50,7 @@ When `SUPABASE_DB_URL` is unset, local development continues to use SQLite. A Ve
 - `app/` contains the Next.js App Router shell, Tailwind entry point, and JSON/image routes.
 - `components/` contains the collection, garment form, canvas, settings, and shared interface components.
 - `lib/` contains TypeScript data models, input validation, and the SQLite store.
-- `data/wardrobe.sqlite` stores categories, garment details, original image bytes, and outfit layouts. Images are served byte-for-byte and displayed with their original proportions and transparency. The SQLite WAL and SHM files may appear while the app is open.
+- `data/wardrobe.sqlite` stores categories, garment details, original image bytes, and outfit layouts. The gallery and editor display optimized previews with original proportions and transparency, and exported backups retain the original image bytes. The SQLite WAL and SHM files may appear while the app is open.
 - Set `WARDROBE_DATA_DIR` before startup to use a different local data directory. The app creates the directory and database on first use.
 
 ## Backups

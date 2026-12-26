@@ -51,7 +51,7 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
 }
 
 export function GarmentImage({ garment, className, alt, eager = false }: { garment: Garment; className?: string; alt?: string; eager?: boolean }) {
-  return <img src={imageUrl(garment)} alt={alt ?? garment.name} className={className} loading={eager ? "eager" : "lazy"} draggable={false} />;
+  return <img src={imageUrl(garment, true)} alt={alt ?? garment.name} className={className} loading={eager ? "eager" : "lazy"} decoding="async" draggable={false} />;
 }
 
 export function Empty({ icon: Icon, title, children, action, compact = false }: {

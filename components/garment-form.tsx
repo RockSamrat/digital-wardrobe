@@ -58,7 +58,7 @@ export default function GarmentForm({ garment, categories, close, remove, mutate
     ["subcategory", "Subcategory"], ["primaryColor", "Primary color"], ["secondaryColor", "Secondary color"],
     ["material", "Material"], ["brand", "Brand (optional)"],
   ] as const;
-  const src = preview || (garment && imageUrl(garment));
+  const src = preview || (garment && imageUrl(garment, true));
   return <Modal title={garment ? "Edit clothing" : "Add clothing"} close={() => { if (!busy) close(); }} wide>
     <form className="dialog-body" onSubmit={async event => {
       event.preventDefault();

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import sharp from "sharp";
 import { emptyGarment } from "../lib/model.ts";
 import { closeStore } from "../lib/store.ts";
 
@@ -11,7 +12,7 @@ const directory = mkdtempSync(join(tmpdir(), "forma-wardrobe-"));
 process.env.WARDROBE_DATA_DIR = directory;
 
 const route = await import("../app/api/[...parts]/route.ts");
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Wl1sAAAAASUVORK5CYII=", "base64");
+const png = await sharp({ create: { width: 1024, height: 512, channels: 4, background: { r: 128, g: 80, b: 60, alpha: 0.5 } } }).png().toBuffer();
 const webp = Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA", "base64");
 
 after(() => {
@@ -54,11 +55,25 @@ test("catalogue, canvas, atomic backup and restore, and restart persistence", as
   const [garment] = added.garments;
   assert.deepEqual(garment.tags, details.tags);
   assert.deepEqual(await request(`images/${garment.id}`), { type: "image/png", bytes: png });
+  const previewUrl = `http://localhost/api/images/${garment.id}?v=${garment.imageVersion}&preview=1`;
+  const previewContext = { params: Promise.resolve({ parts: ["images", garment.id] }) };
+  const preview = await route.GET(new Request(previewUrl), previewContext);
+  assert.equal(preview.status, 200);
+  assert.equal(preview.headers.get("Content-Type"), "image/webp");
+  assert.match(preview.headers.get("Cache-Control"), /immutable/);
+  const metadata = await sharp(Buffer.from(await preview.arrayBuffer())).metadata();
+  assert.equal(metadata.width, 768);
+  assert.equal(metadata.height, 384);
+  assert.equal(metadata.hasAlpha, true);
+  const unchanged = await route.GET(new Request(previewUrl, { headers: { "If-None-Match": preview.headers.get("ETag") } }), previewContext);
+  assert.equal(unchanged.status, 304);
 
   const metadataEdit = await request(`garments/${garment.id}`, "PUT", clothing({ ...details, notes: "Updated" }));
   assert.equal(metadataEdit.garments[0].imageVersion, garment.imageVersion);
   const edited = await request(`garments/${garment.id}`, "PUT", clothing({ ...details, name: "Edited garment" }, webp, "image/webp"));
   assert.notEqual(edited.garments[0].imageVersion, garment.imageVersion);
+  const stalePreview = await route.GET(new Request(previewUrl), previewContext);
+  assert.doesNotMatch(stalePreview.headers.get("Cache-Control"), /immutable/);
   assert.deepEqual(await request(`images/${garment.id}`), { type: "image/webp", bytes: webp });
   const starred = await request(`garments/${garment.id}`, "PATCH", { favorite: true });
   assert.equal(starred.garments[0].favorite, true);

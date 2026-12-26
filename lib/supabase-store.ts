@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import pg, { type PoolClient } from "pg";
 import { parseBackup } from "./backup.ts";
-import type { Category, Garment, GarmentDetails, Outfit, OutfitDetails, Wardrobe } from "./model.ts";
+import type { Garment, GarmentDetails, Outfit, OutfitDetails, Wardrobe } from "./model.ts";
 import { uploadChunkSize } from "./model.ts";
 import { imageType, InputError } from "./validation.ts";
+import { createPreview } from "./image-preview.ts";
 
 type StoredGarment = Garment & { image: Uint8Array; mime: string };
 const defaults = ["Tops", "Trousers", "Jackets and outerwear", "Knitwear", "Footwear", "Accessories"];
@@ -17,7 +18,7 @@ function database() {
     const url = new URL(process.env.SUPABASE_DB_URL || "");
     for (const option of ["sslmode", "sslcert", "sslkey", "sslrootcert", "ssl"]) url.searchParams.delete(option);
     const ca = readFileSync(resolve(process.cwd(), "prod-ca-2021.crt"), "utf8");
-    pool = new pg.Pool({ connectionString: url.toString(), ssl: { ca, rejectUnauthorized: true }, max: 1, idleTimeoutMillis: 10000, connectionTimeoutMillis: 15000 });
+    pool = new pg.Pool({ connectionString: url.toString(), ssl: { ca, rejectUnauthorized: true }, max: 3, idleTimeoutMillis: 30000, connectionTimeoutMillis: 15000 });
     pool.on("error", () => { /* Idle connections are evicted by the pool. */ });
   }
   return pool;
@@ -39,7 +40,19 @@ async function transaction<T>(run: (client: PoolClient) => Promise<T>): Promise<
 }
 
 function initialize() {
-  ready ??= transaction(async client => {
+  ready ??= ensureSchema().catch(error => { ready = undefined; throw error; });
+  return ready;
+}
+
+async function ensureSchema() {
+  try {
+    const result = await database().query("SELECT key FROM vestis.app_meta WHERE key = 'previews-v1'");
+    if (result.rowCount) return;
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code !== "42P01" && code !== "3F000") throw error;
+  }
+  await transaction(async client => {
     await client.query(`
       CREATE SCHEMA IF NOT EXISTS vestis;
       REVOKE ALL ON SCHEMA vestis FROM PUBLIC, anon, authenticated;
@@ -51,6 +64,7 @@ function initialize() {
         id text PRIMARY KEY, "createdAt" text NOT NULL, "categoryId" text NOT NULL REFERENCES vestis.categories(id),
         details jsonb NOT NULL, "imageVersion" text NOT NULL, mime text NOT NULL, image bytea NOT NULL, position bigserial
       );
+      ALTER TABLE vestis.garments ADD COLUMN IF NOT EXISTS preview bytea;
       CREATE TABLE IF NOT EXISTS vestis.outfits (
         id text PRIMARY KEY, "createdAt" text NOT NULL, details jsonb NOT NULL, position bigserial
       );
@@ -67,8 +81,8 @@ function initialize() {
         await client.query("INSERT INTO vestis.categories (id, name) VALUES ($1, $2)", [name.toLowerCase().replaceAll(" ", "-"), name]);
       }
     }
-  }).catch(error => { ready = undefined; throw error; });
-  return ready;
+    await client.query("INSERT INTO vestis.app_meta VALUES ('previews-v1') ON CONFLICT DO NOTHING");
+  });
 }
 
 async function run<T>(operation: (client: PoolClient) => Promise<T>) {
@@ -76,16 +90,15 @@ async function run<T>(operation: (client: PoolClient) => Promise<T>) {
   return transaction(operation);
 }
 
-function unpack<T>(row: Record<string, unknown>): T {
-  const { details, ...columns } = row;
-  return { ...details as object, ...columns } as T;
-}
-
-async function readWardrobe(client: PoolClient): Promise<Wardrobe> {
-  const categories = await client.query<Category>("SELECT id, name FROM vestis.categories ORDER BY position");
-  const garments = await client.query('SELECT id, "createdAt", "categoryId", details, "imageVersion" FROM vestis.garments ORDER BY "createdAt" DESC, position DESC');
-  const outfits = await client.query('SELECT id, "createdAt", details FROM vestis.outfits ORDER BY "createdAt" DESC, position DESC');
-  return { categories: categories.rows, garments: garments.rows.map(unpack<Garment>), outfits: outfits.rows.map(unpack<Outfit>) };
+async function readWardrobe(client: PoolClient | pg.Pool): Promise<Wardrobe> {
+  // A single statement provides a consistent snapshot without acquiring the write lock.
+  const result = await client.query<Wardrobe>(`
+    SELECT
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('id', id, 'name', name) ORDER BY position) FROM vestis.categories), '[]'::jsonb) AS categories,
+      COALESCE((SELECT jsonb_agg(details || jsonb_build_object('id', id, 'createdAt', "createdAt", 'categoryId', "categoryId", 'imageVersion', "imageVersion") ORDER BY "createdAt" DESC, position DESC) FROM vestis.garments), '[]'::jsonb) AS garments,
+      COALESCE((SELECT jsonb_agg(details || jsonb_build_object('id', id, 'createdAt', "createdAt") ORDER BY "createdAt" DESC, position DESC) FROM vestis.outfits), '[]'::jsonb) AS outfits
+  `);
+  return result.rows[0];
 }
 
 export async function closeStore() {
@@ -94,12 +107,29 @@ export async function closeStore() {
   ready = undefined;
 }
 
-export function wardrobe() { return run(readWardrobe); }
+export async function wardrobe() {
+  await initialize();
+  return readWardrobe(database());
+}
 
 export async function getImage(id: string) {
   await initialize();
   const result = await database().query<Pick<StoredGarment, "image" | "mime" | "imageVersion">>('SELECT image, mime, "imageVersion" FROM vestis.garments WHERE id = $1', [id]);
   return result.rows[0];
+}
+
+export async function getPreview(id: string) {
+  await initialize();
+  const result = await database().query<Pick<StoredGarment, "image" | "mime" | "imageVersion"> & { generated: boolean }>(`
+    SELECT COALESCE(preview, image) AS image, CASE WHEN preview IS NULL THEN mime ELSE 'image/webp' END AS mime,
+      "imageVersion", preview IS NOT NULL AS generated FROM vestis.garments WHERE id = $1
+  `, [id]);
+  const row = result.rows[0];
+  if (!row || row.generated) return row;
+  const preview = await createPreview(row.image);
+  if (!preview) return row;
+  await database().query('UPDATE vestis.garments SET preview = $1 WHERE id = $2 AND "imageVersion" = $3 AND preview IS NULL', [preview, id, row.imageVersion]);
+  return { ...row, image: preview, mime: "image/webp", generated: true };
 }
 
 export function addCategory(name: string) {
@@ -110,26 +140,27 @@ export function addCategory(name: string) {
   });
 }
 
-async function insertGarment(client: PoolClient, garment: StoredGarment) {
+async function insertGarment(client: PoolClient, garment: StoredGarment, preview: Buffer | null = null) {
   const { id, createdAt, categoryId, imageVersion, mime, image, ...details } = garment;
-  await client.query('INSERT INTO vestis.garments (id, "createdAt", "categoryId", details, "imageVersion", mime, image) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-    [id, createdAt, categoryId, JSON.stringify(details), imageVersion, mime, Buffer.from(image)]);
+  await client.query('INSERT INTO vestis.garments (id, "createdAt", "categoryId", details, "imageVersion", mime, image, preview) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+    [id, createdAt, categoryId, JSON.stringify(details), imageVersion, mime, Buffer.from(image), preview]);
 }
 
-export function saveGarment(id: string | undefined, data: GarmentDetails, image?: Uint8Array) {
+export async function saveGarment(id: string | undefined, data: GarmentDetails, image?: Uint8Array) {
   const mime = image && imageType(image);
+  const preview = image ? await createPreview(image) : null;
   return run(async client => {
     const category = await client.query("SELECT id FROM vestis.categories WHERE id = $1", [data.categoryId]);
     if (!category.rowCount) throw new InputError("Choose an existing category.");
     if (!id) {
       if (!image || !mime) throw new InputError("Upload a garment image.");
-      await insertGarment(client, { ...data, id: randomUUID(), createdAt: new Date().toISOString(), imageVersion: randomUUID(), image, mime });
+      await insertGarment(client, { ...data, id: randomUUID(), createdAt: new Date().toISOString(), imageVersion: randomUUID(), image, mime }, preview);
       return;
     }
     const { categoryId, ...details } = data;
     const result = await client.query('UPDATE vestis.garments SET "categoryId" = $1, details = $2 WHERE id = $3', [categoryId, JSON.stringify(details), id]);
     if (!result.rowCount) throw new InputError("This garment no longer exists.", 404);
-    if (image && mime) await client.query('UPDATE vestis.garments SET "imageVersion" = $1, image = $2, mime = $3 WHERE id = $4', [randomUUID(), Buffer.from(image), mime, id]);
+    if (image && mime) await client.query('UPDATE vestis.garments SET "imageVersion" = $1, image = $2, mime = $3, preview = $4 WHERE id = $5', [randomUUID(), Buffer.from(image), mime, preview, id]);
   });
 }
 

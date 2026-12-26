@@ -2,6 +2,7 @@ import * as local from "../../../lib/store.ts";
 import * as cloud from "../../../lib/supabase-store.ts";
 import { maxImageSize, uploadChunkSize } from "../../../lib/model.ts";
 import { field, garmentDetails, identifier, InputError, outfitDetails, record } from "../../../lib/validation.ts";
+import { createPreview } from "../../../lib/image-preview.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,10 +37,20 @@ async function handle(request: Request, context: Context) {
       });
     }
     if (method === "GET" && resource === "images" && id) {
-      const image = await store.getImage(identifier(id));
+      const query = new URL(request.url).searchParams;
+      const preview = query.get("preview") === "1";
+      const image = remote && preview ? await cloud.getPreview(identifier(id)) : await store.getImage(identifier(id));
       if (!image) throw new InputError("Image not found.", 404);
-      return new Response(stream(new Uint8Array(image.image)), {
-        headers: { "Content-Type": image.mime, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache", ETag: `"${image.imageVersion}"` },
+      const converted = !remote && preview ? await createPreview(image.image) : null;
+      const bytes = new Uint8Array(converted ?? image.image);
+      const mime = converted ? "image/webp" : image.mime;
+      const versioned = query.get("v") === image.imageVersion;
+      const etag = `"${image.imageVersion}${preview ? '-preview-v1' : ''}"`;
+      const cache = versioned && preview ? "public, max-age=604800, s-maxage=604800, immutable" : "private, no-cache";
+      const imageHeaders = { "Content-Type": mime, "X-Content-Type-Options": "nosniff", "Cache-Control": cache, ETag: etag };
+      if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: imageHeaders });
+      return new Response(preview && bytes.length <= 4 * 1024 * 1024 ? bytes : stream(bytes), {
+        headers: imageHeaders,
       });
     }
     if (remote && resource === "uploads" && id && method === "PUT") {
