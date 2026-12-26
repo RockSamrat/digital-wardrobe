@@ -1,13 +1,28 @@
-import * as store from "../../../lib/store.ts";
-import { maxImageSize } from "../../../lib/model.ts";
+import * as local from "../../../lib/store.ts";
+import * as cloud from "../../../lib/supabase-store.ts";
+import { accessError, cloudEnabled } from "../../../lib/access.ts";
+import { maxImageSize, uploadChunkSize } from "../../../lib/model.ts";
 import { field, garmentDetails, identifier, InputError, outfitDetails, record } from "../../../lib/validation.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ parts: string[] }> };
 
+function stream(bytes: Uint8Array) {
+  let offset = 0;
+  return new ReadableStream<Uint8Array>({ pull(controller) {
+    if (offset >= bytes.length) return controller.close();
+    controller.enqueue(bytes.subarray(offset, offset += 64 * 1024));
+  } });
+}
+
 async function handle(request: Request, context: Context) {
   try {
+    const denied = accessError(request);
+    if (denied) return denied;
+    const remote = cloudEnabled();
+    const store = remote ? cloud : local;
+    const headers = { "Cache-Control": "private, no-store", "X-Vestis-Storage": remote ? "cloud" : "local" };
     const { parts } = await context.params;
     const [resource, id] = parts;
     const method = request.method;
@@ -15,41 +30,52 @@ async function handle(request: Request, context: Context) {
     if (method !== "GET" && request.headers.get("sec-fetch-site") === "cross-site") {
       throw new InputError("Open the wardrobe directly to make changes.", 403);
     }
-    if (method === "GET" && !id && resource === "wardrobe") return Response.json(store.wardrobe());
+    if (method === "GET" && !id && resource === "wardrobe") return Response.json(await store.wardrobe(), { headers });
     if (method === "GET" && !id && resource === "backup") {
-      return Response.json(store.exportBackup(), {
-        headers: { "Content-Disposition": `attachment; filename="vestis-wardrobe-${new Date().toISOString().slice(0, 10)}.json"`, "Cache-Control": "no-store" },
+      const backup = await store.exportBackup();
+      return new Response(stream(new TextEncoder().encode(JSON.stringify(backup))), {
+        headers: { ...headers, "Content-Type": "application/json", "Content-Disposition": `attachment; filename="vestis-wardrobe-${new Date().toISOString().slice(0, 10)}.json"` },
       });
     }
     if (method === "GET" && resource === "images" && id) {
-      const image = store.getImage(identifier(id));
+      const image = await store.getImage(identifier(id));
       if (!image) throw new InputError("Image not found.", 404);
-      return new Response(new Uint8Array(image.image), {
-        headers: { "Content-Type": image.mime, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-cache", ETag: `"${image.imageVersion}"` },
+      return new Response(stream(new Uint8Array(image.image)), {
+        headers: { "Content-Type": image.mime, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache", ETag: `"${image.imageVersion}"` },
       });
     }
+    if (remote && resource === "uploads" && id && method === "PUT") {
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (bytes.length > uploadChunkSize) throw new InputError("The upload chunk is too large.");
+      await cloud.uploadChunk(identifier(id), Number(request.headers.get("x-upload-part")), Number(request.headers.get("x-upload-total")), bytes);
+      return Response.json({ uploaded: true }, { headers });
+    }
     if (resource === "categories" && method === "POST" && !id) {
-      store.addCategory(field(record(await request.json()).name, "Category name", 60, true));
+      await store.addCategory(field(record(await request.json()).name, "Category name", 60, true));
     } else if (resource === "backup" && method === "POST" && !id) {
-      store.restoreBackup(await request.json());
+      const upload = request.headers.get("x-vestis-upload");
+      const backup = remote && upload ? JSON.parse((await cloud.consumeUpload(identifier(upload), 512 * 1024 * 1024)).toString("utf8")) : await request.json();
+      await store.restoreBackup(backup);
     } else if (resource === "garments" && ((method === "POST" && !id) || (method === "PUT" && id))) {
       const data = await request.formData();
       const image = data.get("image");
       if (image !== null && (!(image instanceof File) || image.size > maxImageSize)) throw new InputError("Images must be 20 MB or smaller.");
       const details = garmentDetails(JSON.parse(String(data.get("details"))));
-      store.saveGarment(id && identifier(id), details, image ? new Uint8Array(await image.arrayBuffer()) : undefined);
+      const upload = data.get("imageUpload");
+      const bytes = remote && upload ? await cloud.consumeUpload(identifier(upload), maxImageSize) : image ? new Uint8Array(await image.arrayBuffer()) : undefined;
+      await store.saveGarment(id && identifier(id), details, bytes);
     } else if (resource === "garments" && id && method === "PATCH") {
       const { favorite } = record(await request.json());
       if (typeof favorite !== "boolean") throw new InputError("Invalid favorite setting.");
-      store.favoriteGarment(identifier(id), favorite);
+      await store.favoriteGarment(identifier(id), favorite);
     } else if (resource === "garments" && id && method === "DELETE") {
-      store.deleteGarment(identifier(id));
+      await store.deleteGarment(identifier(id));
     } else if (resource === "outfits" && ((method === "POST" && !id) || (method === "PUT" && id))) {
-      store.saveOutfit(id && identifier(id), outfitDetails(await request.json()));
+      await store.saveOutfit(id && identifier(id), outfitDetails(await request.json()));
     } else if (resource === "outfits" && id && method === "DELETE") {
-      store.deleteOutfit(identifier(id));
+      await store.deleteOutfit(identifier(id));
     } else throw new InputError("Unknown endpoint.", 404);
-    return Response.json(store.wardrobe());
+    return Response.json(await store.wardrobe(), { headers });
   } catch (error) {
     if (error instanceof InputError) return Response.json({ error: error.message }, { status: error.status });
     if (error instanceof SyntaxError || (error instanceof TypeError && /formdata/i.test(error.message))) {

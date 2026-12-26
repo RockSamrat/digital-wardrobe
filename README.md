@@ -23,6 +23,18 @@ npm start
 
 Run `npm test` for the SQLite and route integration test and `npm run typecheck` for the TypeScript check.
 
+## Deploying with Supabase and Vercel
+
+Vestis can use a shared Supabase PostgreSQL database to sync the wardrobe across devices. The application keeps the originals in the database alongside the clothing and outfit details. The server creates its private `vestis` schema automatically.
+
+1. Create a Supabase project. Open **Connect** and choose the **Transaction pooler** (port 6543). Copy the connection URI and replace the database password placeholder, URL-encoding special characters in the database password.
+2. Copy `.env.example` to `.env.local`. Set `SUPABASE_DB_URL` to that connection URI and `WARDROBE_PASSWORD` to a strong, unique password. Keep both values private. The local file is ignored by Git. The bundled `prod-ca-2021.crt` is Supabase's public CA certificate, used to verify database TLS. If Supabase rotates the CA, download its replacement from **Database Settings → SSL Configuration** and update the file.
+3. To copy an existing local wardrobe, run `npm run migrate:supabase`. The migration only runs against an empty cloud wardrobe and verifies every image and record afterward. Your local database is retained.
+4. In the Vercel project settings, add `SUPABASE_DB_URL` and `WARDROBE_PASSWORD` as server-only environment variables, then redeploy. Ensure the new deployment is active.
+5. When visiting Vestis, sign in as `vestis` using your chosen wardrobe password.
+
+When `SUPABASE_DB_URL` is unset, local development continues to use SQLite. A Vercel deployment requires both environment variables. The same backup and restore interface works with either backend, and large cloud uploads are split into smaller requests to fit Vercel's function limits.
+
 ## Using the wardrobe
 
 - **Add clothing** accepts a photo by drag and drop or file selection. PNG, WebP, and JPEG images up to 20 MB are supported. Open a piece from its card to edit it or mark it as a favorite.

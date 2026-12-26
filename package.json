@@ -4,10 +4,11 @@
   "description": "A local visual wardrobe and outfit archive",
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test"
+    "test": "node --experimental-strip-types --test",
+    "migrate:supabase": "node --env-file=.env.local --experimental-strip-types scripts/migrate-supabase.mts"
   },
   "keywords": [],
   "author": "",
@@ -21,12 +22,14 @@
     "@tailwindcss/postcss": "^4.0.0",
     "lucide-react": "^0.468.0",
     "next": "^16.0.0",
+    "pg": "^8.23.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwindcss": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.16.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "typescript": "^5.9.0"

@@ -2,20 +2,51 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { X, type LucideIcon } from "lucide-react";
-import { imageUrl, seasons, type Garment } from "@/lib/model";
+import { imageUrl, seasons, uploadChunkSize, type Garment } from "@/lib/model";
 
 export type Mutate = (path: string, method: string, body?: unknown, notice?: string) => Promise<void>;
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : "Something went wrong.";
 
+let cloudStorage = false;
+
+async function upload(file: File) {
+  const id = crypto.randomUUID();
+  const total = Math.ceil(file.size / uploadChunkSize);
+  for (let part = 0; part < total; part++) {
+    const response = await fetch(`/api/uploads/${id}`, {
+      method: "PUT", headers: { "x-upload-part": String(part), "x-upload-total": String(total) },
+      body: file.slice(part * uploadChunkSize, (part + 1) * uploadChunkSize),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new Error(data?.error || "The upload failed. Try again.");
+    }
+  }
+  return id;
+}
+
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-  const raw = body instanceof FormData || body instanceof File;
+  let uploadId: string | undefined;
+  if (cloudStorage && body instanceof File && body.size > 3 * 1024 * 1024) {
+    uploadId = await upload(body);
+    body = undefined;
+  } else if (cloudStorage && body instanceof FormData) {
+    const image = body.get("image");
+    if (image instanceof File && image.size > 3 * 1024 * 1024) {
+      body.set("imageUpload", await upload(image));
+      body.delete("image");
+    }
+  }
+  const raw = body instanceof FormData || body instanceof File ? body : undefined;
   const response = await fetch(`/api/${path}`, {
     method, cache: "no-store",
-    headers: body === undefined || raw ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
+    headers: uploadId ? { "x-vestis-upload": uploadId } : body === undefined || raw ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : raw ?? JSON.stringify(body),
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error || "The request could not be completed.");
+  const storage = response.headers.get("X-Vestis-Storage");
+  if (storage) cloudStorage = storage === "cloud";
   return data as T;
 }
 

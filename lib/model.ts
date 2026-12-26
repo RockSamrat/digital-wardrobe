@@ -1,5 +1,6 @@
 export const seasons = ["Spring", "Summer", "Autumn", "Winter"] as const;
 export const maxImageSize = 20 * 1024 * 1024;
+export const uploadChunkSize = 2 * 1024 * 1024;
 
 export type Category = { id: string; name: string };
 export type GarmentDetails = {
