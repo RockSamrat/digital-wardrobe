@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
-import { Ellipsis, SunMoon } from "lucide-react";
+import { Ellipsis, Layers3, Settings2, Shirt, SunMoon } from "lucide-react";
 import type { Garment, Outfit, Wardrobe } from "@/lib/model";
 import { SavedOutfits, WardrobeView } from "./collection";
 import GarmentForm from "./garment-form";
@@ -111,14 +111,15 @@ export default function WardrobeApp() {
     add: () => setGarment(null), edit: setGarment,
   };
 
-  return <div className="app-shell">
+  return <div className={`app-shell${section === "outfit-builder" ? " editing-outfit" : ""}`}>
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById("main-content")?.focus(); }}>Skip to content</a>
     <header className="topbar"><div className="topbar-inner">
       <a className="wordmark" href="#wardrobe" onClick={event => follow(event, "wardrobe")} aria-label="Vestis wardrobe">Vestis</a>
       <nav className="main-nav" aria-label="Main navigation">
-        <a href="#wardrobe" aria-current={section === "wardrobe" ? "page" : undefined} onClick={event => follow(event, "wardrobe")}>Wardrobe</a>
+        <a href="#wardrobe" aria-current={section === "wardrobe" ? "page" : undefined} onClick={event => follow(event, "wardrobe")}><Shirt className="mobile-nav-icon" size={22} aria-hidden="true" />Wardrobe</a>
         <a href="#saved-outfits" aria-current={section === "saved-outfits" ? "page" : section === "outfit-builder" ? "location" : undefined}
-          onClick={event => follow(event, "saved-outfits")}>Outfits</a>
+          onClick={event => follow(event, "saved-outfits")}><Layers3 className="mobile-nav-icon" size={22} aria-hidden="true" />Outfits</a>
+        <a className="mobile-settings-link" href="#settings" aria-current={section === "settings" ? "page" : undefined} onClick={event => follow(event, "settings")}><Settings2 size={22} aria-hidden="true" />Settings</a>
       </nav>
       <div className="header-more">
         <button type="button" className="icon-button" aria-label="More options" popoverTarget="header-options"><Ellipsis size={21} aria-hidden="true" /></button>

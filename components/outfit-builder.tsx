@@ -7,6 +7,7 @@ import { OutfitLayers } from "./outfit-layers";
 import { errorMessage, GarmentImage, Modal, SeasonPicker, type Mutate } from "./ui";
 
 const limit = (value: number, min = 0, max = 100) => Math.min(max, Math.max(min, value));
+const canvasAspect = 5 / 4;
 
 function placementStyle(layer: Placement): CSSProperties {
   return {
@@ -23,7 +24,7 @@ function normalizeAngle(degrees: number) {
 
 function bounded(layer: Placement, aspect: number): Placement {
   const halfWidth = layer.size / 2;
-  const halfHeight = halfWidth * aspect;
+  const halfHeight = Math.min(50, halfWidth * aspect);
   return { ...layer, x: limit(layer.x, halfWidth, 100 - halfWidth), y: limit(layer.y, halfHeight, 100 - halfHeight) };
 }
 
@@ -65,7 +66,7 @@ export default function OutfitBuilder({ data, outfit, mutate, finish, cancel, ad
   function add(garment: Garment, x?: number, y?: number) {
     if (draft.placements.length >= 100) return setError("An outfit can contain up to 100 layers.");
     const offset = draft.placements.length % 6 * 4;
-    const entry = bounded({ id: crypto.randomUUID(), garmentId: garment.id, x: x ?? 34 + offset, y: y ?? 34 + offset, size: 35 }, 0.8);
+    const entry = bounded({ id: crypto.randomUUID(), garmentId: garment.id, x: x ?? 34 + offset, y: y ?? 34 + offset, size: 35 }, canvasAspect);
     setDraft(current => ({ ...current, placements: [...current.placements, entry] }));
     setSelected(entry.id);
     setError("");
@@ -171,7 +172,7 @@ export default function OutfitBuilder({ data, outfit, mutate, finish, cancel, ad
         <section className="canvas-column" aria-label="Outfit canvas">
           <div className="canvas-controls" role="group" aria-label="Canvas tools">
             <label className="layer-size">Size<input type="range" min="12" max="90" step="1" value={layer?.size ?? 35} disabled={!layer}
-              onChange={event => changeLayer(selected, entry => bounded({ ...entry, size: Number(event.target.value) }, 0.8))} /></label>
+              onChange={event => changeLayer(selected, entry => bounded({ ...entry, size: Number(event.target.value) }, canvasAspect))} /></label>
             <label className="layer-angle">Rotation<input type="text" inputMode="decimal" aria-label="Rotation in degrees" disabled={!layer}
               value={angleText ?? String(layer?.rotation ?? 0)} onBlur={() => setAngleText(null)}
               onChange={event => {
@@ -219,7 +220,7 @@ export default function OutfitBuilder({ data, outfit, mutate, finish, cancel, ad
                       const offset = offsets[event.key];
                       if (!offset) return;
                       event.preventDefault(); setSelected(entry.id);
-                      changeLayer(entry.id, current => bounded({ ...current, x: current.x + offset[0], y: current.y + offset[1] }, 0.8));
+                      changeLayer(entry.id, current => bounded({ ...current, x: current.x + offset[0], y: current.y + offset[1] }, canvasAspect));
                     }}>
                     <GarmentImage garment={garment} alt="" eager />
                   </button>

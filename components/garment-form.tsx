@@ -84,7 +84,7 @@ export default function GarmentForm({ garment, categories, close, remove, mutate
             onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
             onDrop={event => { event.preventDefault(); setDragging(false); if (!busy) void select(event.dataTransfer.files[0]); }}>
             {src ? <img src={src} alt="Garment preview" /> : <UploadCloud size={34} strokeWidth={1.2} />}
-            <strong>{checking ? "Checking image…" : src ? "Replace image" : "Drop an image or browse"}</strong>
+            <strong>{checking ? "Checking image…" : src ? "Replace image" : "Choose a photo"}</strong>
             <small>PNG, WebP or JPEG · Up to 20 MB</small>
           </button>
         </div>
